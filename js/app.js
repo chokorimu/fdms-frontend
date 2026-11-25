@@ -44,7 +44,7 @@ function el(tag, props = {}, ...children) {
 }
 
 function setContent(...nodes) {
-    content.replaceChildren(...nodes);
+    content.replaceChildren(...nodes.filter(n => n !== null && n !== undefined && n !== false));
 }
 
 function pageHeader(title, subtitle) {
