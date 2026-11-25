@@ -1,18 +1,25 @@
-async function renderManageFlights({ editing = null, statusFor = null, notice = null, error = null } = {}) {
-    const flights = await Api.flights();
+function openDialog(title, buildBody) {
+    const dialog = el("dialog", { class: "modal" });
+    dialog.append(el("h2", {}, title), buildBody(() => dialog.close()));
+    dialog.addEventListener("close", () => dialog.remove());
+    document.body.append(dialog);
+    dialog.showModal();
+}
 
+function flightForm(editing, close) {
     const codeInput = el("input", { id: "f-code", value: editing ? editing.code : "", disabled: !!editing, required: true });
     const routeInput = el("input", { id: "f-route", value: editing ? editing.route : "", required: true });
     const departureInput = el("input", { id: "f-departure", value: editing ? editing.departure : "", placeholder: "HH:MM", required: true });
     const capacityInput = el("input", { id: "f-capacity", type: "number", min: "1", value: editing ? String(editing.capacity) : "", required: true });
-
+    const errorText = el("p", { class: "error", hidden: true });
     const submit = el("button", { class: "btn primary", type: "submit" },
         editing ? "Simpan perubahan" : "Tambah penerbangan");
 
-    const form = el("form", {
+    return el("form", {
         onsubmit: async (e) => {
             e.preventDefault();
             submit.disabled = true;
+            errorText.hidden = true;
             const payload = {
                 route: routeInput.value.trim(),
                 departure: departureInput.value.trim(),
@@ -21,14 +28,18 @@ async function renderManageFlights({ editing = null, statusFor = null, notice = 
             try {
                 if (editing) {
                     await Api.updateFlight(editing.code, payload);
+                    close();
                     await renderManageFlights({ notice: `Penerbangan ${editing.code} diperbarui.` });
                 } else {
                     const code = codeInput.value.trim().toUpperCase();
                     await Api.createFlight({ code, ...payload });
+                    close();
                     await renderManageFlights({ notice: `Penerbangan ${code} ditambahkan.` });
                 }
             } catch (err) {
-                await renderManageFlights({ editing, error: err.message });
+                errorText.textContent = err.message;
+                errorText.hidden = false;
+                submit.disabled = false;
             }
         },
     },
@@ -37,16 +48,19 @@ async function renderManageFlights({ editing = null, statusFor = null, notice = 
             el("div", {}, el("label", { for: "f-route" }, "Rute"), routeInput),
             el("div", {}, el("label", { for: "f-departure" }, "Berangkat (HH:MM)"), departureInput),
             el("div", {}, el("label", { for: "f-capacity" }, "Kapasitas"), capacityInput)),
+        errorText,
         el("div", { class: "actions" },
             submit,
-            editing ? el("button", { class: "btn", type: "button", onclick: () => renderManageFlights() }, "Batal") : null));
+            el("button", { class: "btn", type: "button", onclick: close }, "Batal")));
+}
 
-    const currentStatus = statusFor ? statusFor.status : "NORMAL";
+function statusForm(flights, statusFor, close) {
+    const current = statusFor ? statusFor.status : "NORMAL";
     const codeSelect = el("select", { id: "s-code" },
         flights.map(f => el("option", { value: f.code, selected: statusFor ? f.code === statusFor.code : false },
             `${f.code} (${f.route})`)));
     const statusSelect = el("select", { id: "s-status" },
-        Object.keys(STATUS_LABEL).map(s => el("option", { value: s, selected: s === currentStatus }, STATUS_LABEL[s])));
+        Object.keys(STATUS_LABEL).map(s => el("option", { value: s, selected: s === current }, STATUS_LABEL[s])));
     const delayInput = el("input", {
         id: "s-delay",
         type: "number",
@@ -54,24 +68,26 @@ async function renderManageFlights({ editing = null, statusFor = null, notice = 
         value: statusFor && statusFor.status === "DELAYED" ? String(statusFor.delayMinutes) : "",
         placeholder: "Hanya untuk Tertunda",
     });
-    const statusSubmit = el("button", { class: "btn primary", type: "submit" }, "Terapkan status");
+    const errorText = el("p", { class: "error", hidden: true });
+    const submit = el("button", { class: "btn primary", type: "submit" }, "Terapkan status");
 
-    const statusForm = el("form", {
+    return el("form", {
         onsubmit: async (e) => {
             e.preventDefault();
-            statusSubmit.disabled = true;
+            submit.disabled = true;
+            errorText.hidden = true;
             const status = statusSelect.value;
             const delay = status === "DELAYED" && delayInput.value ? Number(delayInput.value) : null;
             try {
                 const res = await Api.updateStatus(codeSelect.value, status, delay);
+                close();
                 await renderManageFlights({
                     notice: `Status ${res.flight.code} menjadi ${STATUS_LABEL[res.flight.status]}. Penumpang terdampak: ${res.affectedPassengers}.`,
                 });
             } catch (err) {
-                await renderManageFlights({
-                    statusFor: flights.find(f => f.code === codeSelect.value) ?? null,
-                    error: err.message,
-                });
+                errorText.textContent = err.message;
+                errorText.hidden = false;
+                submit.disabled = false;
             }
         },
     },
@@ -79,7 +95,28 @@ async function renderManageFlights({ editing = null, statusFor = null, notice = 
             el("div", {}, el("label", { for: "s-code" }, "Penerbangan"), codeSelect),
             el("div", {}, el("label", { for: "s-status" }, "Status"), statusSelect),
             el("div", {}, el("label", { for: "s-delay" }, "Durasi delay (menit)"), delayInput)),
-        el("div", { class: "actions" }, statusSubmit));
+        errorText,
+        el("div", { class: "actions" },
+            submit,
+            el("button", { class: "btn", type: "button", onclick: close }, "Batal")));
+}
+
+function openFlightDialog(editing) {
+    openDialog(editing ? `Ubah penerbangan ${editing.code}` : "Tambah penerbangan",
+        close => flightForm(editing, close));
+}
+
+async function openStatusDialog(statusFor = null) {
+    try {
+        const flights = await Api.flights();
+        openDialog("Ubah status penerbangan", close => statusForm(flights, statusFor, close));
+    } catch (err) {
+        await renderManageFlights({ error: err.message });
+    }
+}
+
+async function renderManageFlights({ notice = null, error = null } = {}) {
+    const flights = await Api.flights();
 
     const rows = flights.map(f => el("tr", {},
         el("td", {}, f.code),
@@ -89,8 +126,8 @@ async function renderManageFlights({ editing = null, statusFor = null, notice = 
         el("td", {}, String(f.seatsTaken)),
         el("td", {}, statusBadge(f)),
         el("td", {}, el("div", { class: "row-actions" },
-            el("button", { class: "btn", type: "button", onclick: () => renderManageFlights({ editing: f }) }, "Ubah"),
-            el("button", { class: "btn", type: "button", onclick: () => renderManageFlights({ statusFor: f }) }, "Status"),
+            el("button", { class: "btn", type: "button", onclick: () => openFlightDialog(f) }, "Ubah"),
+            el("button", { class: "btn", type: "button", onclick: () => openStatusDialog(f) }, "Status"),
             el("button", { class: "btn", type: "button", onclick: () => removeFlight(f) }, "Hapus")))));
 
     const table = el("table", {},
@@ -102,11 +139,8 @@ async function renderManageFlights({ editing = null, statusFor = null, notice = 
         pageHeader("Kelola Penerbangan", "Tambah, ubah, hapus, dan atur status penerbangan."),
         notice ? el("p", { class: "notice" }, notice) : null,
         error ? el("p", { class: "error" }, error) : null,
-        el("h2", {}, editing ? `Ubah penerbangan ${editing.code}` : "Tambah penerbangan"),
-        form,
-        el("h2", {}, "Ubah status penerbangan"),
-        statusForm,
-        el("h2", {}, "Daftar penerbangan"),
+        el("div", { class: "actions" },
+            el("button", { class: "btn primary", type: "button", onclick: () => openFlightDialog(null) }, "Tambah penerbangan")),
         flights.length ? table : el("p", { class: "muted" }, "Belum ada penerbangan."));
 }
 

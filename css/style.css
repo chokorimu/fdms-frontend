@@ -276,3 +276,19 @@ input:focus {
     grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
     gap: 0 16px;
 }
+
+dialog.modal {
+    width: min(520px, 92vw);
+    padding: 28px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    color: var(--text);
+}
+
+dialog.modal::backdrop {
+    background: rgba(31, 36, 48, 0.35);
+}
+
+dialog.modal h2 {
+    margin: 0 0 16px;
+}
