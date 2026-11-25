@@ -292,3 +292,7 @@ dialog.modal::backdrop {
 dialog.modal h2 {
     margin: 0 0 16px;
 }
+
+.card.recommend {
+    border-left: 3px solid var(--blue);
+}
