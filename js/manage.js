@@ -1,4 +1,4 @@
-async function renderManageFlights({ editing = null, notice = null, error = null } = {}) {
+async function renderManageFlights({ editing = null, statusFor = null, notice = null, error = null } = {}) {
     const flights = await Api.flights();
 
     const codeInput = el("input", { id: "f-code", value: editing ? editing.code : "", disabled: !!editing, required: true });
@@ -41,6 +41,46 @@ async function renderManageFlights({ editing = null, notice = null, error = null
             submit,
             editing ? el("button", { class: "btn", type: "button", onclick: () => renderManageFlights() }, "Batal") : null));
 
+    const currentStatus = statusFor ? statusFor.status : "NORMAL";
+    const codeSelect = el("select", { id: "s-code" },
+        flights.map(f => el("option", { value: f.code, selected: statusFor ? f.code === statusFor.code : false },
+            `${f.code} (${f.route})`)));
+    const statusSelect = el("select", { id: "s-status" },
+        Object.keys(STATUS_LABEL).map(s => el("option", { value: s, selected: s === currentStatus }, STATUS_LABEL[s])));
+    const delayInput = el("input", {
+        id: "s-delay",
+        type: "number",
+        min: "1",
+        value: statusFor && statusFor.status === "DELAYED" ? String(statusFor.delayMinutes) : "",
+        placeholder: "Hanya untuk Tertunda",
+    });
+    const statusSubmit = el("button", { class: "btn primary", type: "submit" }, "Terapkan status");
+
+    const statusForm = el("form", {
+        onsubmit: async (e) => {
+            e.preventDefault();
+            statusSubmit.disabled = true;
+            const status = statusSelect.value;
+            const delay = status === "DELAYED" && delayInput.value ? Number(delayInput.value) : null;
+            try {
+                const res = await Api.updateStatus(codeSelect.value, status, delay);
+                await renderManageFlights({
+                    notice: `Status ${res.flight.code} menjadi ${STATUS_LABEL[res.flight.status]}. Penumpang terdampak: ${res.affectedPassengers}.`,
+                });
+            } catch (err) {
+                await renderManageFlights({
+                    statusFor: flights.find(f => f.code === codeSelect.value) ?? null,
+                    error: err.message,
+                });
+            }
+        },
+    },
+        el("div", { class: "form-grid" },
+            el("div", {}, el("label", { for: "s-code" }, "Penerbangan"), codeSelect),
+            el("div", {}, el("label", { for: "s-status" }, "Status"), statusSelect),
+            el("div", {}, el("label", { for: "s-delay" }, "Durasi delay (menit)"), delayInput)),
+        el("div", { class: "actions" }, statusSubmit));
+
     const rows = flights.map(f => el("tr", {},
         el("td", {}, f.code),
         el("td", {}, f.route),
@@ -50,6 +90,7 @@ async function renderManageFlights({ editing = null, notice = null, error = null
         el("td", {}, statusBadge(f)),
         el("td", {}, el("div", { class: "row-actions" },
             el("button", { class: "btn", type: "button", onclick: () => renderManageFlights({ editing: f }) }, "Ubah"),
+            el("button", { class: "btn", type: "button", onclick: () => renderManageFlights({ statusFor: f }) }, "Status"),
             el("button", { class: "btn", type: "button", onclick: () => removeFlight(f) }, "Hapus")))));
 
     const table = el("table", {},
@@ -58,11 +99,13 @@ async function renderManageFlights({ editing = null, notice = null, error = null
         el("tbody", {}, rows));
 
     setContent(
-        pageHeader("Kelola Penerbangan", "Tambah, ubah, dan hapus data penerbangan."),
+        pageHeader("Kelola Penerbangan", "Tambah, ubah, hapus, dan atur status penerbangan."),
         notice ? el("p", { class: "notice" }, notice) : null,
         error ? el("p", { class: "error" }, error) : null,
         el("h2", {}, editing ? `Ubah penerbangan ${editing.code}` : "Tambah penerbangan"),
         form,
+        el("h2", {}, "Ubah status penerbangan"),
+        statusForm,
         el("h2", {}, "Daftar penerbangan"),
         flights.length ? table : el("p", { class: "muted" }, "Belum ada penerbangan."));
 }

@@ -57,6 +57,8 @@ const Api = {
     noChoice: (id) => apiRequest("POST", `/tickets/${encodeURIComponent(id)}/no-choice`),
     escalate: (id) => apiRequest("POST", `/tickets/${encodeURIComponent(id)}/escalate`),
     createFlight: (flight) => apiRequest("POST", "/admin/flights", flight),
+    updateStatus: (code, status, delayMinutes) =>
+        apiRequest("PUT", `/admin/flights/${encodeURIComponent(code)}/status`, { status, delayMinutes }),
     updateFlight: (code, flight) => apiRequest("PUT", `/admin/flights/${encodeURIComponent(code)}`, flight),
     deleteFlight: (code) => apiRequest("DELETE", `/admin/flights/${encodeURIComponent(code)}`),
 };
