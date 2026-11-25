@@ -53,7 +53,10 @@ const Api = {
     allTickets: () => apiRequest("GET", "/admin/tickets"),
     options: (id) => apiRequest("GET", `/tickets/${encodeURIComponent(id)}/options`),
     reschedule: (id, flightCode) => apiRequest("POST", `/tickets/${encodeURIComponent(id)}/reschedule`, { flightCode }),
-    compensation: (id, agree) => apiRequest("POST", `/tickets/${encodeURIComponent(id)}/compensation`, { agree }),
+    compensation: (id, type) => apiRequest("POST", `/tickets/${encodeURIComponent(id)}/compensation`, { type }),
     noChoice: (id) => apiRequest("POST", `/tickets/${encodeURIComponent(id)}/no-choice`),
     escalate: (id) => apiRequest("POST", `/tickets/${encodeURIComponent(id)}/escalate`),
+    createFlight: (flight) => apiRequest("POST", "/admin/flights", flight),
+    updateFlight: (code, flight) => apiRequest("PUT", `/admin/flights/${encodeURIComponent(code)}`, flight),
+    deleteFlight: (code) => apiRequest("DELETE", `/admin/flights/${encodeURIComponent(code)}`),
 };

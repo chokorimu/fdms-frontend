@@ -1,4 +1,3 @@
-// ===== Konstanta =====
 const STATUS_LABEL = { NORMAL: "Normal", DELAYED: "Tertunda", CANCELLED: "Dibatalkan" };
 
 const HANDLING_LABEL = {
@@ -12,23 +11,23 @@ const NAV = [
     { page: "dashboard", label: "Ringkasan", roles: ["ADMIN", "PENUMPANG"] },
     { page: "flights", label: "Penerbangan", roles: ["ADMIN", "PENUMPANG"] },
     { page: "tickets", label: "Tiket Saya", roles: ["PENUMPANG"] },
+    { page: "kelola", label: "Kelola Penerbangan", roles: ["ADMIN"] },
     { page: "monitor", label: "Pantau Penanganan", roles: ["ADMIN"] },
 ];
 
-// Halaman yang bisa diakses beserta role-nya
 const PAGE_ROLES = {
     dashboard: ["ADMIN", "PENUMPANG"],
     flights: ["ADMIN", "PENUMPANG"],
     tickets: ["PENUMPANG"],
     options: ["PENUMPANG"],
     monitor: ["ADMIN"],
+    kelola: ["ADMIN"],
 };
 
 const content = document.getElementById("content");
 const nav = document.getElementById("nav");
 const userBox = document.getElementById("user-box");
 
-// ===== Helper DOM (aman, tanpa innerHTML) =====
 function el(tag, props = {}, ...children) {
     const node = document.createElement(tag);
     for (const [key, value] of Object.entries(props)) {
@@ -103,7 +102,6 @@ function ticketTable(tickets, { showPassenger = false, showAction = false } = {}
         })));
 }
 
-// ===== Routing =====
 function currentRoute() {
     const raw = location.hash.replace(/^#\/?/, "");
     const [page, ...rest] = raw.split("/");
@@ -170,6 +168,7 @@ async function route() {
             case "tickets": return await renderTickets();
             case "options": return await renderOptions(param);
             case "monitor": return await renderMonitor();
+            case "kelola": return await renderManageFlights();
         }
     } catch (err) {
         if (err.status === 401) {
@@ -183,7 +182,6 @@ async function route() {
     }
 }
 
-// ===== Halaman: Login =====
 function renderLogin() {
     const username = el("input", { id: "username", name: "username", autocomplete: "username", required: true });
     const password = el("input", { id: "password", name: "password", type: "password", autocomplete: "current-password", required: true });
@@ -219,7 +217,6 @@ function renderLogin() {
             form)));
 }
 
-// ===== Halaman: Ringkasan =====
 async function renderDashboard(user) {
     const flights = await Api.flights();
     const disrupted = flights.filter(f => f.status !== "NORMAL").length;
@@ -235,7 +232,6 @@ async function renderDashboard(user) {
         flightTable(flights));
 }
 
-// ===== Halaman: Penerbangan =====
 async function renderFlights() {
     const flights = await Api.flights();
     setContent(
@@ -243,7 +239,6 @@ async function renderFlights() {
         flightTable(flights));
 }
 
-// ===== Halaman: Tiket Saya (penumpang) =====
 async function renderTickets() {
     const tickets = await Api.myTickets();
     setContent(
@@ -253,7 +248,6 @@ async function renderTickets() {
             : el("p", { class: "muted" }, "Belum ada tiket."));
 }
 
-// ===== Halaman: Opsi Tiket (penumpang) =====
 async function renderOptions(id, notice, error) {
     if (!id) return navigate("#tickets");
 
@@ -276,7 +270,6 @@ async function renderOptions(id, notice, error) {
             el("p", {}, el("strong", {}, "Penanganan: "),
                 HANDLING_LABEL[t.handling] + (t.escalated ? " (eskalasi ke Admin)" : ""))));
 
-        // Pilihan 1: reschedule
         nodes.push(el("h2", {}, "Pilihan 1: Reschedule"));
         if (data.alternatives.length === 0) {
             nodes.push(el("p", { class: "muted" },
@@ -300,25 +293,23 @@ async function renderOptions(id, notice, error) {
                     }, "Pilih")))))));
         }
 
-        // Pilihan 2: kompensasi
         nodes.push(el("h2", {}, "Pilihan 2: Kompensasi"));
         if (data.compensationEligible) {
             nodes.push(el("div", { class: "card" },
-                el("p", {}, `Penerbangan memenuhi syarat kompensasi sebesar ${rupiah(data.compensationAmount)}.`),
+                el("p", {}, "Penerbangan memenuhi syarat kompensasi. Pilih bentuk kompensasi:"),
                 el("div", { class: "actions" },
-                    el("button", {
-                        class: "btn primary",
+                    data.compensationOptions.map(opt => el("button", {
+                        class: "btn",
                         type: "button",
                         disabled: processed,
                         onclick: () => runAction(id,
-                            () => Api.compensation(id, true),
-                            "Kompensasi disetujui dan sedang diproses."),
-                    }, "Setujui kompensasi"))));
+                            () => Api.compensation(id, opt.type),
+                            `Kompensasi dipilih: ${opt.label}.`),
+                    }, `${opt.label}: ${rupiah(opt.amount)}`)))));
         } else {
             nodes.push(el("p", { class: "muted" }, "Penerbangan ini belum memenuhi syarat kompensasi."));
         }
 
-        // Pilihan lain
         nodes.push(el("h2", {}, "Lainnya"));
         nodes.push(el("div", { class: "actions" },
             el("button", {
@@ -345,7 +336,6 @@ async function renderOptions(id, notice, error) {
     setContent(...nodes);
 }
 
-// Jalankan aksi lalu tampilkan ulang halaman opsi dengan pesan hasilnya
 async function runAction(id, action, successText) {
     try {
         await action();
@@ -355,7 +345,6 @@ async function runAction(id, action, successText) {
     }
 }
 
-// ===== Halaman: Pantau Penanganan (admin) =====
 async function renderMonitor() {
     const tickets = await Api.allTickets();
     setContent(
@@ -365,6 +354,5 @@ async function renderMonitor() {
             : el("p", { class: "muted" }, "Belum ada tiket."));
 }
 
-// ===== Start =====
 window.addEventListener("hashchange", route);
 route();
