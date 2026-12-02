@@ -5,6 +5,54 @@ const RECOMMENDATION_LABEL = {
     NONE: "Tidak ada tindakan",
 };
 
+function removeRecommendBanner() {
+    document.getElementById("recommend-banner")?.remove();
+    document.body.classList.remove("has-banner");
+}
+
+function showRecommendBanner(id, data) {
+    removeRecommendBanner();
+    const rec = data.recommendation;
+    if (!rec || rec.action === "NONE" || data.ticket.handling !== "MENUNGGU_PILIHAN") return;
+
+    const applyLabel = rec.action === "RESCHEDULE" ? `Pindah ke ${rec.flightCode}`
+        : rec.action === "REFUND" ? "Ajukan refund"
+        : "Ambil voucher";
+
+    const banner = el("div", { id: "recommend-banner", class: "recommend-banner", role: "status" },
+        el("div", { class: "recommend-text" },
+            el("p", {}, el("strong", {}, "Rekomendasi: "), RECOMMENDATION_LABEL[rec.action]),
+            el("p", { class: "muted" }, rec.reason)),
+        el("div", { class: "actions" },
+            el("button", {
+                class: "btn primary",
+                type: "button",
+                onclick: () => applyRecommendation(id, data),
+            }, applyLabel),
+            el("button", { class: "btn", type: "button", onclick: removeRecommendBanner }, "Tutup")));
+
+    document.body.append(banner);
+    document.body.classList.add("has-banner");
+}
+
+function applyRecommendation(id, data) {
+    const rec = data.recommendation;
+    if (rec.action === "RESCHEDULE") {
+        const alt = data.alternatives.find(a => a.flight.code === rec.flightCode);
+        if (alt) return confirmReschedule(id, alt);
+    }
+    if (rec.action === "REFUND") {
+        const opt = data.compensationOptions.find(o => o.type === "REFUND");
+        return runAction(id, () => Api.compensation(id, "REFUND"),
+            `Refund tunai ${rupiah(opt.amount)} diajukan.`);
+    }
+    if (rec.action === "VOUCHER") {
+        const opt = data.compensationOptions.find(o => o.type === "VOUCHER");
+        return runAction(id, () => Api.compensation(id, "VOUCHER"),
+            `Voucher perjalanan ${rupiah(opt.amount)} diajukan.`);
+    }
+}
+
 async function renderOptions(id, notice, error) {
     if (!id) return navigate("#tickets");
 
@@ -29,12 +77,6 @@ async function renderOptions(id, notice, error) {
             el("p", {}, el("strong", {}, "Tarif yang dibayar: "), rupiah(t.price)),
             el("p", {}, el("strong", {}, "Penanganan: "),
                 HANDLING_LABEL[t.handling] + (t.escalated ? " (eskalasi ke Admin)" : ""))));
-
-        if (rec) {
-            nodes.push(el("div", { class: "card recommend" },
-                el("p", {}, el("strong", {}, "Rekomendasi: "), RECOMMENDATION_LABEL[rec.action]),
-                el("p", { class: "muted" }, rec.reason)));
-        }
 
         nodes.push(el("h2", {}, "Pilihan 1: Reschedule" + (recAction === "RESCHEDULE" ? " (disarankan)" : "")));
         nodes.push(alternativesTable(data.alternatives, id, processed));
@@ -77,6 +119,7 @@ async function renderOptions(id, notice, error) {
         el("a", { href: "#tickets", class: "link" }, "Kembali ke Tiket Saya")));
 
     setContent(...nodes);
+    showRecommendBanner(id, data);
 }
 
 function alternativesTable(alternatives, id, processed) {
@@ -101,20 +144,20 @@ function alternativesTable(alternatives, id, processed) {
 }
 
 async function confirmReschedule(id, alt) {
-    const needsSurcharge = alt.surcharge > 0;
-    if (needsSurcharge &&
-        !confirm(`Penerbangan ${alt.flight.code} memerlukan tambahan biaya ${rupiah(alt.surcharge)}. Lanjutkan?`)) {
+    const diff = alt.priceDifference;
+    if (diff > 0 &&
+        !confirm(`Penerbangan ${alt.flight.code} memerlukan tambahan biaya ${rupiah(diff)}. Lanjutkan?`)) {
         return;
     }
     await runAction(id,
-        () => Api.reschedule(id, alt.flight.code, needsSurcharge),
+        () => Api.reschedule(id, alt.flight.code, diff > 0),
         `Tiket dijadwal ulang ke ${alt.flight.code}.`);
 }
 
 async function runAction(id, action, successText) {
     try {
-        await action();
-        await renderOptions(id, successText, null);
+        const result = await action();
+        await renderOptions(id, (result && result.message) || successText, null);
     } catch (err) {
         await renderOptions(id, null, err.message);
     }

@@ -133,6 +133,7 @@ async function renderManageFlights({ notice = null, error = null } = {}) {
     const rows = flights.map(f => el("tr", {},
         el("td", {}, f.code),
         el("td", {}, f.airlineLabel),
+        el("td", {}, rupiah(f.fare)),
         el("td", {}, f.route),
         el("td", {}, f.departure),
         el("td", {}, String(f.capacity)),
@@ -145,7 +146,7 @@ async function renderManageFlights({ notice = null, error = null } = {}) {
 
     const table = el("table", {},
         el("thead", {}, el("tr", {},
-            ["Kode", "Maskapai", "Rute", "Berangkat", "Kapasitas", "Terisi", "Status", ""].map(h => el("th", {}, h)))),
+            ["Kode", "Maskapai", "Tarif", "Rute", "Berangkat", "Kapasitas", "Terisi", "Status", ""].map(h => el("th", {}, h)))),
         el("tbody", {}, rows));
 
     setContent(

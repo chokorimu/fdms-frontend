@@ -70,10 +70,11 @@ function statCard(label, value) {
 function flightTable(flights) {
     return el("table", {},
         el("thead", {}, el("tr", {},
-            ["Kode", "Maskapai", "Rute", "Berangkat", "Kursi tersisa", "Status"].map(h => el("th", {}, h)))),
+            ["Kode", "Maskapai", "Tarif", "Rute", "Berangkat", "Kursi tersisa", "Status"].map(h => el("th", {}, h)))),
         el("tbody", {}, flights.map(f => el("tr", {},
             el("td", {}, f.code),
             el("td", {}, f.airlineLabel),
+            el("td", {}, rupiah(f.fare)),
             el("td", {}, f.route),
             el("td", {}, f.departure),
             el("td", {}, String(f.seatsLeft)),
@@ -146,6 +147,7 @@ async function logout() {
 }
 
 async function route() {
+    removeRecommendBanner();
     const { page, param } = currentRoute();
     const user = Session.user;
 
