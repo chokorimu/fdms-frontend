@@ -6,8 +6,13 @@ function openDialog(title, buildBody) {
     dialog.showModal();
 }
 
-function flightForm(editing, close) {
+function flightForm(editing, airlines, close) {
     const codeInput = el("input", { id: "f-code", value: editing ? editing.code : "", disabled: !!editing, required: true });
+    const airlineSelect = el("select", { id: "f-airline" },
+        airlines.map(a => el("option", {
+            value: a.code,
+            selected: editing ? editing.airline === a.code : false,
+        }, `${a.label} (${rupiah(a.fare)})`)));
     const routeInput = el("input", { id: "f-route", value: editing ? editing.route : "", required: true });
     const departureInput = el("input", { id: "f-departure", value: editing ? editing.departure : "", placeholder: "HH:MM", required: true });
     const capacityInput = el("input", { id: "f-capacity", type: "number", min: "1", value: editing ? String(editing.capacity) : "", required: true });
@@ -21,6 +26,7 @@ function flightForm(editing, close) {
             submit.disabled = true;
             errorText.hidden = true;
             const payload = {
+                airline: airlineSelect.value,
                 route: routeInput.value.trim(),
                 departure: departureInput.value.trim(),
                 capacity: Number(capacityInput.value),
@@ -45,6 +51,7 @@ function flightForm(editing, close) {
     },
         el("div", { class: "form-grid" },
             el("div", {}, el("label", { for: "f-code" }, "Kode"), codeInput),
+            el("div", {}, el("label", { for: "f-airline" }, "Maskapai"), airlineSelect),
             el("div", {}, el("label", { for: "f-route" }, "Rute"), routeInput),
             el("div", {}, el("label", { for: "f-departure" }, "Berangkat (HH:MM)"), departureInput),
             el("div", {}, el("label", { for: "f-capacity" }, "Kapasitas"), capacityInput)),
@@ -101,9 +108,14 @@ function statusForm(flights, statusFor, close) {
             el("button", { class: "btn", type: "button", onclick: close }, "Batal")));
 }
 
-function openFlightDialog(editing) {
-    openDialog(editing ? `Ubah penerbangan ${editing.code}` : "Tambah penerbangan",
-        close => flightForm(editing, close));
+async function openFlightDialog(editing) {
+    try {
+        const airlines = await Api.airlines();
+        openDialog(editing ? `Ubah penerbangan ${editing.code}` : "Tambah penerbangan",
+            close => flightForm(editing, airlines, close));
+    } catch (err) {
+        await renderManageFlights({ error: err.message });
+    }
 }
 
 async function openStatusDialog(statusFor = null) {
@@ -120,6 +132,7 @@ async function renderManageFlights({ notice = null, error = null } = {}) {
 
     const rows = flights.map(f => el("tr", {},
         el("td", {}, f.code),
+        el("td", {}, f.airlineLabel),
         el("td", {}, f.route),
         el("td", {}, f.departure),
         el("td", {}, String(f.capacity)),
@@ -132,7 +145,7 @@ async function renderManageFlights({ notice = null, error = null } = {}) {
 
     const table = el("table", {},
         el("thead", {}, el("tr", {},
-            ["Kode", "Rute", "Berangkat", "Kapasitas", "Terisi", "Status", ""].map(h => el("th", {}, h)))),
+            ["Kode", "Maskapai", "Rute", "Berangkat", "Kapasitas", "Terisi", "Status", ""].map(h => el("th", {}, h)))),
         el("tbody", {}, rows));
 
     setContent(

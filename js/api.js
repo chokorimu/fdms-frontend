@@ -49,16 +49,18 @@ const Api = {
     login: (username, password) => apiRequest("POST", "/auth/login", { username, password }),
     logout: () => apiRequest("POST", "/auth/logout"),
     flights: () => apiRequest("GET", "/flights"),
+    airlines: () => apiRequest("GET", "/flights/airlines"),
     myTickets: () => apiRequest("GET", "/tickets/my"),
     allTickets: () => apiRequest("GET", "/admin/tickets"),
     options: (id) => apiRequest("GET", `/tickets/${encodeURIComponent(id)}/options`),
-    reschedule: (id, flightCode) => apiRequest("POST", `/tickets/${encodeURIComponent(id)}/reschedule`, { flightCode }),
+    reschedule: (id, flightCode, acceptSurcharge) =>
+        apiRequest("POST", `/tickets/${encodeURIComponent(id)}/reschedule`, { flightCode, acceptSurcharge }),
     compensation: (id, type) => apiRequest("POST", `/tickets/${encodeURIComponent(id)}/compensation`, { type }),
     noChoice: (id) => apiRequest("POST", `/tickets/${encodeURIComponent(id)}/no-choice`),
     escalate: (id) => apiRequest("POST", `/tickets/${encodeURIComponent(id)}/escalate`),
     createFlight: (flight) => apiRequest("POST", "/admin/flights", flight),
+    updateFlight: (code, flight) => apiRequest("PUT", `/admin/flights/${encodeURIComponent(code)}`, flight),
     updateStatus: (code, status, delayMinutes) =>
         apiRequest("PUT", `/admin/flights/${encodeURIComponent(code)}/status`, { status, delayMinutes }),
-    updateFlight: (code, flight) => apiRequest("PUT", `/admin/flights/${encodeURIComponent(code)}`, flight),
     deleteFlight: (code) => apiRequest("DELETE", `/admin/flights/${encodeURIComponent(code)}`),
 };

@@ -1,5 +1,6 @@
 const RECOMMENDATION_LABEL = {
     RESCHEDULE: "Reschedule",
+    REFUND: "Refund tunai",
     VOUCHER: "Voucher perjalanan",
     NONE: "Tidak ada tindakan",
 };
@@ -23,9 +24,9 @@ async function renderOptions(id, notice, error) {
     } else {
         nodes.push(el("div", { class: "card" },
             el("p", {}, el("strong", {}, "Penerbangan: "),
-                `${t.flight.code} (${t.flight.route}), berangkat ${t.flight.departure}`),
+                `${t.flight.code} (${t.flight.route}), ${t.flight.airlineLabel}, berangkat ${t.flight.departure}`),
             el("p", {}, el("strong", {}, "Status: "), statusBadge(t.flight)),
-            el("p", {}, el("strong", {}, "Harga tiket: "), rupiah(t.price)),
+            el("p", {}, el("strong", {}, "Tarif yang dibayar: "), rupiah(t.price)),
             el("p", {}, el("strong", {}, "Penanganan: "),
                 HANDLING_LABEL[t.handling] + (t.escalated ? " (eskalasi ke Admin)" : ""))));
 
@@ -38,7 +39,8 @@ async function renderOptions(id, notice, error) {
         nodes.push(el("h2", {}, "Pilihan 1: Reschedule" + (recAction === "RESCHEDULE" ? " (disarankan)" : "")));
         nodes.push(alternativesTable(data.alternatives, id, processed));
 
-        nodes.push(el("h2", {}, "Pilihan 2: Kompensasi" + (recAction === "VOUCHER" ? " (disarankan)" : "")));
+        nodes.push(el("h2", {}, "Pilihan 2: Kompensasi" +
+            (recAction === "REFUND" || recAction === "VOUCHER" ? " (disarankan)" : "")));
         if (data.compensationEligible) {
             nodes.push(el("div", { class: "card" },
                 el("p", {}, "Penerbangan memenuhi syarat kompensasi. Pilih bentuk kompensasi:"),
@@ -83,9 +85,10 @@ function alternativesTable(alternatives, id, processed) {
     }
     return el("table", {},
         el("thead", {}, el("tr", {},
-            ["Kode", "Berangkat", "Kursi", "Keterangan", ""].map(h => el("th", {}, h)))),
+            ["Kode", "Maskapai", "Berangkat", "Kursi", "Keterangan", ""].map(h => el("th", {}, h)))),
         el("tbody", {}, alternatives.map(a => el("tr", {},
             el("td", {}, a.flight.code),
+            el("td", {}, a.flight.airlineLabel),
             el("td", {}, a.flight.departure),
             el("td", {}, String(a.flight.seatsLeft)),
             el("td", {}, a.reason),
@@ -93,10 +96,19 @@ function alternativesTable(alternatives, id, processed) {
                 class: "btn",
                 type: "button",
                 disabled: processed || a.flight.seatsLeft <= 0,
-                onclick: () => runAction(id,
-                    () => Api.reschedule(id, a.flight.code),
-                    `Tiket dijadwal ulang ke ${a.flight.code}.`),
+                onclick: () => confirmReschedule(id, a),
             }, "Pilih"))))));
+}
+
+async function confirmReschedule(id, alt) {
+    const needsSurcharge = alt.surcharge > 0;
+    if (needsSurcharge &&
+        !confirm(`Penerbangan ${alt.flight.code} memerlukan tambahan biaya ${rupiah(alt.surcharge)}. Lanjutkan?`)) {
+        return;
+    }
+    await runAction(id,
+        () => Api.reschedule(id, alt.flight.code, needsSurcharge),
+        `Tiket dijadwal ulang ke ${alt.flight.code}.`);
 }
 
 async function runAction(id, action, successText) {
