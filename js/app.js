@@ -11,6 +11,7 @@ const NAV = [
     { page: "dashboard", label: "Ringkasan", roles: ["ADMIN", "PENUMPANG"] },
     { page: "flights", label: "Penerbangan", roles: ["ADMIN", "PENUMPANG"] },
     { page: "tickets", label: "Tiket Saya", roles: ["PENUMPANG"] },
+    { page: "beli", label: "Beli Tiket", roles: ["PENUMPANG"] },
     { page: "kelola", label: "Kelola Penerbangan", roles: ["ADMIN"] },
     { page: "monitor", label: "Pantau Penanganan", roles: ["ADMIN"] },
 ];
@@ -22,6 +23,7 @@ const PAGE_ROLES = {
     options: ["PENUMPANG"],
     monitor: ["ADMIN"],
     kelola: ["ADMIN"],
+    beli: ["PENUMPANG"],
 };
 
 const content = document.getElementById("content");
@@ -172,6 +174,7 @@ async function route() {
             case "options": return await renderOptions(param);
             case "monitor": return await renderMonitor();
             case "kelola": return await renderManageFlights();
+            case "beli": return await renderBuyTicket();
         }
     } catch (err) {
         if (err.status === 401) {

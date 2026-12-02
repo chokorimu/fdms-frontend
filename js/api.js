@@ -51,6 +51,7 @@ const Api = {
     flights: () => apiRequest("GET", "/flights"),
     airlines: () => apiRequest("GET", "/flights/airlines"),
     myTickets: () => apiRequest("GET", "/tickets/my"),
+    purchaseTicket: (flightCode) => apiRequest("POST", "/tickets", { flightCode }),
     allTickets: () => apiRequest("GET", "/admin/tickets"),
     options: (id) => apiRequest("GET", `/tickets/${encodeURIComponent(id)}/options`),
     reschedule: (id, flightCode, acceptSurcharge) =>

@@ -332,3 +332,15 @@ dialog.modal h2 {
         padding: 12px 16px;
     }
 }
+
+.qty {
+    min-width: 28px;
+    display: inline-block;
+    text-align: center;
+    font-weight: 600;
+}
+
+.qty-btn {
+    padding: 5px 10px;
+    font-size: 13px;
+}
